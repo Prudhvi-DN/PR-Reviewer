@@ -1,0 +1,52 @@
+# Add this file to EACH of the three repos (e.g. as /pipelines/pr-review.yml), create a
+# pipeline from it, then add it as a Build Validation branch policy on `develop` AND on the release
+# branches (`release/latest`, `release/v1.34`, … — a cross-repo branch policy on `release/*` covers new ones).
+# A PR is reviewed against the branch it targets, in all three repos (same branch name; a repo without
+# that branch is left out of the cross-layer checks, with a note).
+#
+# Builds after a merge only refresh that branch's graph cache; PR builds also review the PR and post
+# comments + a "pr-reviewer/risk" status. Also set the policy's build expiration to "Immediately when
+# <branch> is updated", so a PR is re-reviewed when someone else merges into its target branch.
+#
+# Required:
+#   - Variables: OPENAI_API_KEY (secret), PRR_OPENAI_MODEL
+#   - Optional:  PRR_DEV_DB_CONNECTION (secret), PRR_GIT_FETCH_TOKEN (secret), PRR_REPO_MAP, PRR_STRICT, …
+#     (the template maps each one into the step env; undefined ones are ignored)
+#   - Project Settings → Repositories → Security: "<Project> Build Service" needs
+#     "Contribute to pull requests" on each repo, and Read on the other two repos.
+trigger:
+  branches:
+    include: [develop, release/*, hotfix/*]
+
+pr: none  # Azure Repos PR builds come from the branch policy, not this trigger
+
+resources:
+  repositories:
+    - repository: prreviewer
+      type: git
+      name: Shop/PR-Reviewer          # <project>/<repo> holding this tool
+      ref: refs/heads/main
+    - repository: webapp
+      type: git
+      name: Shop/Shop.Web
+      ref: refs/heads/develop
+    - repository: webapi
+      type: git
+      name: Shop/Shop.Api
+      ref: refs/heads/develop
+    - repository: database
+      type: git
+      name: Shop/Shop.Db
+      ref: refs/heads/develop
+
+pool:
+  vmImage: ubuntu-latest
+
+variables:
+  - group: pr-reviewer   # holds OPENAI_API_KEY, PRR_OPENAI_MODEL, PRR_DEV_DB_CONNECTION
+
+steps:
+  - template: pipelines/azure/pr-review-template.yml@prreviewer
+    parameters:
+      baseBranch: develop      # default baseline for `prr index` / `prr audit`; PRs use their own target branch
+      failOn: high

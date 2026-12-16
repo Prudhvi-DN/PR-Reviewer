@@ -1,0 +1,43 @@
+# Copy to .github/workflows/pr-review.yml in EACH of the three repos.
+# Needs a token that can read the other two repos (fine-grained PAT or GitHub App token)
+# stored as secret REPOS_READ_TOKEN; GITHUB_TOKEN posts the comments.
+name: PR review
+
+on:
+  pull_request:
+    branches: [develop, 'release/**', 'hotfix/**']
+  push:
+    branches: [develop, 'release/**', 'hotfix/**']   # keeps each branch's graph cache warm after merges
+
+permissions:
+  contents: read
+  pull-requests: write
+  statuses: write
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { repository: acme/pr-reviewer, path: prreviewer, token: "${{ secrets.REPOS_READ_TOKEN }}" }
+      - uses: actions/checkout@v4
+        with: { repository: acme/shop-web, ref: develop, path: webapp, fetch-depth: 0, token: "${{ secrets.REPOS_READ_TOKEN }}" }
+      - uses: actions/checkout@v4
+        with: { repository: acme/shop-api, ref: develop, path: webapi, fetch-depth: 0, token: "${{ secrets.REPOS_READ_TOKEN }}" }
+      - uses: actions/checkout@v4
+        with: { repository: acme/shop-db, ref: develop, path: database, fetch-depth: 0, token: "${{ secrets.REPOS_READ_TOKEN }}" }
+
+      - uses: ./prreviewer/.github/actions/pr-review
+        with:
+          webapp-path: webapp
+          webapi-path: webapi
+          database-path: database
+          pr-url: ${{ github.event.pull_request.html_url }}
+          openai-api-key: ${{ secrets.OPENAI_API_KEY }}
+          openai-model: ${{ vars.PRR_OPENAI_MODEL }}
+          repo-map: webapp=shop-web,webapi=shop-api,database=shop-db
+          repos-token: ${{ secrets.REPOS_READ_TOKEN }}
+
+      - uses: actions/upload-artifact@v4
+        if: always() && github.event_name == 'pull_request'
+        with: { name: pr-review, path: pr-review }

@@ -1,0 +1,594 @@
+{
+  "_help": "The features a product team talks about. Each was found by reading the code graph: its screens, APIs, procedures and tables. 'match.names' are pieces of code names and 'match.paths' are folder pieces that belong to the feature. A part that two features match goes to the one with the longer, more specific match. The change risk shown to the team is worked out from how many other features use each one (5 or more is high, 2 to 4 is medium). Add a feature by copying an entry. To change this without rebuilding, put a features.json in the .prr folder: it is used instead of this file.",
+  "workflows": [
+    {
+      "id": "planner",
+      "name": "Planner dataset",
+      "summary": "The capacity plan itself: the planner grid where plans are built, edited and saved.",
+      "aliases": [
+        "planner",
+        "capacity plan",
+        "plan dataset",
+        "cap plan",
+        "planning workspace"
+      ],
+      "match": {
+        "names": [
+          "PlannerDetail",
+          "PlannerDataset",
+          "PlanDataset",
+          "CpPlanDataset",
+          "CapPlanSummary",
+          "DayLevelDataset",
+          "CommentDataset",
+          "RatioDataset"
+        ],
+        "paths": [
+          "planner/planner-detail"
+        ]
+      }
+    },
+    {
+      "id": "forecast",
+      "name": "Forecast on workload",
+      "summary": "Workload forecasting, including the AI demand forecast and its sync into the plan.",
+      "aliases": [
+        "forecast",
+        "workload",
+        "ai demand forecast",
+        "demand forecast",
+        "forecast workload"
+      ],
+      "match": {
+        "names": [
+          "ForecastWorkload",
+          "AIForecast",
+          "DemandForecast",
+          "CpForecast",
+          "ForecastGrid",
+          "AllocationDfSync"
+        ],
+        "paths": []
+      }
+    },
+    {
+      "id": "roster",
+      "name": "Employee roster",
+      "summary": "Who works when: the employee roster, its approval and its uploads.",
+      "aliases": [
+        "roster",
+        "employee roster",
+        "schedule roster",
+        "headcount roster"
+      ],
+      "match": {
+        "names": [
+          "EmployeeRoster",
+          "CpRoster",
+          "RosterApproval",
+          "RosterBulk",
+          "RosterActions",
+          "ScheduleRoster",
+          "RosterGrid",
+          "RosterInSchedule",
+          "RosterModify"
+        ],
+        "paths": []
+      }
+    },
+    {
+      "id": "shrinkage",
+      "name": "Shrinkage",
+      "summary": "Time lost to leave, breaks and training, planned per skill and period.",
+      "aliases": [
+        "shrinkage",
+        "shrinkage by skill"
+      ],
+      "match": {
+        "names": [
+          "Shrinkage"
+        ],
+        "paths": []
+      }
+    },
+    {
+      "id": "newhire",
+      "name": "New hire planning",
+      "summary": "Planning new hire classes, their approval and their effect on headcount.",
+      "aliases": [
+        "new hire",
+        "new hires",
+        "nh",
+        "hiring",
+        "new hire class"
+      ],
+      "match": {
+        "names": [
+          "NewHire",
+          "CpNh",
+          "NhApproval",
+          "NhClass",
+          "NHClass",
+          "NhPlanhc",
+          "NhApprover",
+          "AddEditNewHire",
+          "NewHireAttrition",
+          "NewHireSourceUniqueId",
+          "NewHireModify",
+          "NewHireApproval"
+        ],
+        "paths": []
+      }
+    },
+    {
+      "id": "attrition",
+      "name": "Attrition",
+      "summary": "Planning and tracking staff attrition and its sub types.",
+      "aliases": [
+        "attrition",
+        "attrition planning",
+        "leavers"
+      ],
+      "match": {
+        "names": [
+          "Attrition"
+        ],
+        "paths": []
+      }
+    },
+    {
+      "id": "scenarios",
+      "name": "What-if scenarios",
+      "summary": "Trying out alternative plans and comparing them.",
+      "aliases": [
+        "what if",
+        "whatif",
+        "scenario",
+        "scenarios"
+      ],
+      "match": {
+        "names": [
+          "WhatIf",
+          "MultiplanWhatIf",
+          "ReviewScenario",
+          "NewScenario",
+          "ScenarioOptions",
+          "ScenarioManagement"
+        ],
+        "paths": [
+          "what-if-multiplan"
+        ]
+      }
+    },
+    {
+      "id": "globalwhatif",
+      "name": "Global what-if",
+      "summary": "What-if scenarios applied across many plans at once.",
+      "aliases": [
+        "global what if",
+        "global whatif"
+      ],
+      "match": {
+        "names": [
+          "GlobalWhatIf"
+        ],
+        "paths": [
+          "global-what-if"
+        ]
+      }
+    },
+    {
+      "id": "projections",
+      "name": "Multi-plan AI projections",
+      "summary": "AI projections that look across several plans.",
+      "aliases": [
+        "multi plan",
+        "ai projection",
+        "projection"
+      ],
+      "match": {
+        "names": [
+          "MultiPlanAi",
+          "MultiPlanAiProjection",
+          "ProjectionDetail",
+          "AddProjection",
+          "CopyProjection",
+          "CpMultiPlan"
+        ],
+        "paths": [
+          "multi-plan-ai-projections"
+        ]
+      }
+    },
+    {
+      "id": "optimizer",
+      "name": "Staffing optimizer",
+      "summary": "Finding the best staffing for a scenario.",
+      "aliases": [
+        "staffing optimizer",
+        "optimizer"
+      ],
+      "match": {
+        "names": [
+          "StaffingOptimizer"
+        ],
+        "paths": [
+          "staffing-optimizer"
+        ]
+      }
+    },
+    {
+      "id": "captive",
+      "name": "Captive allocation",
+      "summary": "Allocating staff to captive and non-captive work.",
+      "aliases": [
+        "captive",
+        "allocation",
+        "non captive"
+      ],
+      "match": {
+        "names": [
+          "CaptiveAllocation",
+          "CpCaptive",
+          "ScheduleCaptive",
+          "NonCaptive",
+          "PlanAllocation",
+          "AllocationLocking"
+        ],
+        "paths": [
+          "captive-allocation",
+          "plan-allocation"
+        ]
+      }
+    },
+    {
+      "id": "billable",
+      "name": "Billable training",
+      "summary": "Planning billable training and its approval.",
+      "aliases": [
+        "billable",
+        "training"
+      ],
+      "match": {
+        "names": [
+          "Billable"
+        ],
+        "paths": [
+          "billable-training"
+        ]
+      }
+    },
+    {
+      "id": "sync",
+      "name": "Capacity plan sync",
+      "summary": "Syncing plans to and from other systems.",
+      "aliases": [
+        "sync",
+        "cap plan sync",
+        "integration sync"
+      ],
+      "match": {
+        "names": [
+          "CapSync",
+          "CpSync",
+          "CapPlanSync",
+          "SyncConfiguration",
+          "SyncHistory",
+          "ExportWizard",
+          "ManualExportConfig"
+        ],
+        "paths": [
+          "cap-plan-sync"
+        ]
+      }
+    },
+    {
+      "id": "fte",
+      "name": "FTE calculator",
+      "summary": "Working out how many full-time staff a workload needs.",
+      "aliases": [
+        "fte",
+        "sizing"
+      ],
+      "match": {
+        "names": [
+          "FteCalc",
+          "FteSizing",
+          "FteCalculator"
+        ],
+        "paths": [
+          "fte-calculator",
+          "fte-sizing"
+        ]
+      }
+    },
+    {
+      "id": "finance",
+      "name": "Finance plan",
+      "summary": "The financial plan: cost, budget and finance dashboards.",
+      "aliases": [
+        "finance",
+        "financial",
+        "fm plan"
+      ],
+      "match": {
+        "names": [
+          "FmPlan",
+          "Finance",
+          "Financial",
+          "FinancePlan"
+        ],
+        "paths": [
+          "finance/",
+          "financial-dashboard",
+          "financial-dataset",
+          "financial-model-extended"
+        ]
+      }
+    },
+    {
+      "id": "budget",
+      "name": "Budget",
+      "summary": "Budgets by period, uploads and reporting.",
+      "aliases": [
+        "budget"
+      ],
+      "match": {
+        "names": [
+          "Budget"
+        ],
+        "paths": [
+          "masters/budget"
+        ]
+      }
+    },
+    {
+      "id": "skills",
+      "name": "Skills & agent skills",
+      "summary": "Skills, their priority and which agents have them.",
+      "aliases": [
+        "skill",
+        "skills",
+        "agent skill"
+      ],
+      "match": {
+        "names": [
+          "CpSkill",
+          "AgentSkill",
+          "SkillBulk",
+          "SkillCategory",
+          "SkillConfiguration",
+          "SkillPriority",
+          "AgentLevelAht"
+        ],
+        "paths": []
+      }
+    },
+    {
+      "id": "kpi",
+      "name": "KPIs & dashboards",
+      "summary": "KPI goals, data and the operational dashboards.",
+      "aliases": [
+        "kpi",
+        "dashboard",
+        "operational dashboard"
+      ],
+      "match": {
+        "names": [
+          "Kpi",
+          "OperationalDashboard",
+          "BudgetVsActual"
+        ],
+        "paths": [
+          "operational-dashboard"
+        ]
+      }
+    },
+    {
+      "id": "celllog",
+      "name": "Cell history",
+      "summary": "The history of every edited cell, across planner datasets.",
+      "aliases": [
+        "cell history",
+        "cell log",
+        "change log"
+      ],
+      "match": {
+        "names": [
+          "CellLog",
+          "CellHistory"
+        ],
+        "paths": []
+      }
+    },
+    {
+      "id": "formulas",
+      "name": "Formulas",
+      "summary": "The formula builder and the calculations that run on plans.",
+      "aliases": [
+        "formula",
+        "formulas",
+        "formula builder"
+      ],
+      "match": {
+        "names": [
+          "Formula",
+          "DynamicFormula"
+        ],
+        "paths": [
+          "masters/formulas",
+          "dynamic-formula-builder"
+        ]
+      }
+    },
+    {
+      "id": "approvals",
+      "name": "Approvals",
+      "summary": "Approver setup and approval flows.",
+      "aliases": [
+        "approval",
+        "approver"
+      ],
+      "match": {
+        "names": [
+          "Approver",
+          "ApproverSetup"
+        ],
+        "paths": [
+          "approver-setup"
+        ]
+      }
+    },
+    {
+      "id": "selfservice",
+      "name": "Self-service reporting",
+      "summary": "Reports people build and schedule themselves.",
+      "aliases": [
+        "self service",
+        "reporting",
+        "reports"
+      ],
+      "match": {
+        "names": [
+          "SelfService",
+          "DWHSelfService",
+          "ReportMaps",
+          "ReportRoles",
+          "ReportUsers"
+        ],
+        "paths": [
+          "admin-reports"
+        ]
+      }
+    },
+    {
+      "id": "users",
+      "name": "Users, roles & access",
+      "summary": "Who can sign in, their roles and what they can see.",
+      "aliases": [
+        "user",
+        "users",
+        "role",
+        "roles",
+        "access",
+        "login"
+      ],
+      "match": {
+        "names": [
+          "RolePermissions",
+          "RoleController",
+          "RoleAdditional",
+          "UserFilter",
+          "UserCapability",
+          "ManageCapacityPlanAccess",
+          "Auth",
+          "Identity"
+        ],
+        "paths": [
+          "auth/",
+          "manage-capacity-plan-access",
+          "license"
+        ]
+      }
+    },
+    {
+      "id": "scheduled",
+      "name": "Scheduled imports",
+      "summary": "Scheduled imports and their logs for attrition, hires, captive and forecast data.",
+      "aliases": [
+        "schedule",
+        "scheduled",
+        "import log",
+        "scheduler"
+      ],
+      "match": {
+        "names": [
+          "Schedule",
+          "InFileData",
+          "InLog"
+        ],
+        "paths": [
+          "scheduler"
+        ]
+      }
+    },
+    {
+      "id": "basedata",
+      "name": "Base data",
+      "summary": "The base data that plans are built on.",
+      "aliases": [
+        "base data",
+        "baseline"
+      ],
+      "match": {
+        "names": [
+          "CpBaseData",
+          "BaseData"
+        ],
+        "paths": []
+      }
+    },
+    {
+      "id": "sourcemap",
+      "name": "Source system mapping",
+      "summary": "How source systems map to the plan's activities and teams.",
+      "aliases": [
+        "source mapping",
+        "mapping",
+        "source system"
+      ],
+      "match": {
+        "names": [
+          "MapActivity",
+          "MapTeam",
+          "SourceSystemMapping",
+          "SourceUnique"
+        ],
+        "paths": [
+          "source-system-mapping"
+        ]
+      }
+    },
+    {
+      "id": "calendar",
+      "name": "Calendar & holidays",
+      "summary": "Non-business days and holidays.",
+      "aliases": [
+        "holiday",
+        "calendar",
+        "non business"
+      ],
+      "match": {
+        "names": [
+          "NonBusinessDay",
+          "Holiday",
+          "PerformanceCalendar"
+        ],
+        "paths": [
+          "configure-non-business-days"
+        ]
+      }
+    },
+    {
+      "id": "optimeze",
+      "name": "Optimeze Lite",
+      "summary": "Real-time activities, attendance and monitoring.",
+      "aliases": [
+        "optimeze",
+        "real time",
+        "ol"
+      ],
+      "match": {
+        "names": [
+          "OLActivit",
+          "OLManageData",
+          "OLRealTime",
+          "OLActivity"
+        ],
+        "paths": [
+          "optimeze-lite"
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+CREATE TABLE [dbo].[Orders]
+(
+    [Id] INT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+    [CustomerId] INT NOT NULL CONSTRAINT FK_Orders_Customers REFERENCES [dbo].[Customers]([Id]),
+    [Status] NVARCHAR(20) NULL,
+    [Total] DECIMAL(18,2) NOT NULL,
+    [CreatedAt] DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
+)
+GO

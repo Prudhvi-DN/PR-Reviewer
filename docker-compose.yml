@@ -1,0 +1,53 @@
+# Local / dev usage.
+#
+#   docker compose up -d ui          → http://localhost:8080  (web UI)
+# Repo paths come from .env (host paths) and are mounted into the
+# container at fixed locations. Mounts are writable only so `git fetch` can update
+# origin/develop; the working tree and local branches are never modified.
+#
+#   docker compose build
+#   docker compose run --rm prr index
+#   docker compose run --rm prr review https://dev.azure.com/org/proj/_git/Shop.Api/pullrequest/123
+#   docker compose run --rm prr review-local --repo webapi --head feature/my-branch
+#   docker compose run --rm test
+services:
+  prr:
+    build:
+      context: .
+      target: runtime
+    image: pr-reviewer:latest
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      # Container-side paths (override the host paths from .env).
+      PRR_WEBAPP_PATH: /repos/webapp
+      PRR_WEBAPI_PATH: /repos/webapi
+      PRR_DATABASE_PATH: /repos/database
+      PRR_GRAPH_PATH: /data/graph.db
+      SSH_AUTH_SOCK: /run/host-services/ssh-auth.sock
+    volumes:
+      - ${PRR_WEBAPP_PATH:-./.prr/unset/webapp}:/repos/webapp
+      - ${PRR_WEBAPI_PATH:-./.prr/unset/webapi}:/repos/webapi
+      - ${PRR_DATABASE_PATH:-./.prr/unset/database}:/repos/database
+      - ./.prr:/data
+      - ./reports:/work/reports
+      # Docker Desktop forwards the macOS SSH agent here, so `git fetch` can use your SSH key
+      # (run `ssh-add --apple-use-keychain ~/.ssh/id_rsa` once on the host).
+      - /run/host-services/ssh-auth.sock:/run/host-services/ssh-auth.sock
+    # Lets PRR_DEV_DB_CONNECTION point at a SQL Server on the host via host.docker.internal.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  ui:
+    extends: prr
+    command: ["ui", "--host", "0.0.0.0", "--port", "8080"]
+    ports:
+      - "127.0.0.1:${PRR_UI_PORT:-8080}:8080"
+    restart: unless-stopped
+
+  test:
+    build:
+      context: .
+      target: test
+    image: pr-reviewer:test

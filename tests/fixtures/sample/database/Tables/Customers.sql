@@ -1,0 +1,7 @@
+CREATE TABLE [dbo].[Customers]
+(
+    [Id] INT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+    [Name] NVARCHAR(100) NOT NULL,
+    [Email] NVARCHAR(200) NULL
+)
+GO

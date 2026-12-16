@@ -1,0 +1,95 @@
+name: Knowledge-graph PR review
+description: Reviews a PR against its target branch (develop, release/*, …) of the Angular, .NET API and SQL repos and posts comments.
+
+inputs:
+  webapp-path:
+    description: Path of the Angular repo checkout (at develop, full history)
+    required: true
+  webapi-path:
+    description: Path of the .NET Web API repo checkout
+    required: true
+  database-path:
+    description: Path of the SQL repo checkout
+    required: true
+  pr-url:
+    description: PR to review (defaults to the triggering PR)
+    default: ${{ github.event.pull_request.html_url }}
+  base-branch:
+    default: develop
+  fail-on:
+    description: critical | high | medium | low | none
+    default: high
+  github-token:
+    default: ${{ github.token }}
+  openai-api-key:
+    default: ''
+  openai-model:
+    default: ''
+  dev-db-connection:
+    default: ''
+  repo-map:
+    description: e.g. webapp=shop-web,webapi=shop-api,database=shop-db
+    default: ''
+  repos-token:
+    description: Token that can read all three repos (used to fetch develop if the checkout credentials can't)
+    default: ''
+  strict:
+    description: true = fail the job on tool errors (PRR_STRICT); default is to warn without blocking
+    default: ''
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/cache@v4
+      with:
+        path: ${{ runner.temp }}/prr-cache
+        key: prr-${{ runner.os }}-${{ github.run_id }}
+        restore-keys: prr-${{ runner.os }}-
+
+    - shell: bash
+      run: docker build --quiet --target runtime -t pr-reviewer:ci "${{ github.action_path }}/../../.."
+
+    - shell: bash
+      env:
+        GITHUB_TOKEN: ${{ inputs.github-token }}
+        OPENAI_API_KEY: ${{ inputs.openai-api-key }}
+        PRR_OPENAI_MODEL: ${{ inputs.openai-model }}
+        PRR_DEV_DB_CONNECTION: ${{ inputs.dev-db-connection }}
+        PRR_REPO_MAP: ${{ inputs.repo-map }}
+        PRR_GIT_FETCH_TOKEN: ${{ inputs.repos-token }}
+        PRR_STRICT: ${{ inputs.strict }}
+        # PRR_OPENAI_BASE_URL, PRR_INLINE_MIN_SEVERITY, PRR_SQL_LAYOUT, PRR_GITHUB_HOSTS, PRR_RELATED_*: taken from the
+        # calling job's `env:` (GitHub never exports secrets on its own: map them there from the secrets context).
+        # Unset or empty variables are not passed to the container, so their defaults apply.
+      run: |
+        set -euo pipefail
+        mkdir -p "${{ runner.temp }}/prr-cache" pr-review
+        # Empty optional settings are not passed to the container, so their defaults apply (an empty boolean or number
+        # would be a configuration error).
+        for v in GITHUB_TOKEN PRR_GIT_FETCH_TOKEN OPENAI_API_KEY PRR_OPENAI_MODEL PRR_DEV_DB_CONNECTION PRR_REPO_MAP \
+                 PRR_OPENAI_BASE_URL PRR_STRICT PRR_INLINE_MIN_SEVERITY PRR_SQL_LAYOUT PRR_GITHUB_HOSTS \
+                 PRR_RELATED_AUTO PRR_RELATED_MAX PRR_RERUN_RELATED PRR_MAX_CHANGED_FILES PRR_MAX_CHANGED_LINES PRR_TARGET_BRANCHES; do
+          [ -n "${!v:-}" ] || unset "$v"
+        done
+        run() {
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \
+            -v "$(realpath '${{ inputs.webapp-path }}'):/repos/webapp" \
+            -v "$(realpath '${{ inputs.webapi-path }}'):/repos/webapi" \
+            -v "$(realpath '${{ inputs.database-path }}'):/repos/database" \
+            -v "${{ runner.temp }}/prr-cache:/data" -v "$PWD/pr-review:/work/reports" \
+            -e PRR_WEBAPP_PATH=/repos/webapp -e PRR_WEBAPI_PATH=/repos/webapi -e PRR_DATABASE_PATH=/repos/database \
+            -e PRR_GRAPH_PATH=/data/graph.db -e PRR_BASE_BRANCH="${{ inputs.base-branch }}" \
+            -e PRR_FAIL_ON="${{ inputs.fail-on }}" \
+            -e GITHUB_TOKEN -e PRR_GIT_FETCH_TOKEN -e OPENAI_API_KEY -e PRR_OPENAI_MODEL -e PRR_DEV_DB_CONNECTION -e PRR_REPO_MAP \
+            -e PRR_OPENAI_BASE_URL -e PRR_STRICT -e PRR_INLINE_MIN_SEVERITY -e PRR_SQL_LAYOUT -e PRR_GITHUB_HOSTS \
+            -e PRR_RELATED_AUTO -e PRR_RELATED_MAX -e PRR_RERUN_RELATED -e PRR_MAX_CHANGED_FILES -e PRR_MAX_CHANGED_LINES -e PRR_TARGET_BRANCHES \
+            -e GITHUB_ACTIONS -e GITHUB_API_URL -e GITHUB_SERVER_URL -e GITHUB_REPOSITORY -e GITHUB_RUN_ID \
+            pr-reviewer:ci "$@"
+        }
+        # `review` fetches the PR's target branch in all three repos + refreshes that branch's graph itself; a push just
+        # refreshes the graph of the pushed branch.
+        if [ -n "${{ inputs.pr-url }}" ]; then
+          run review "${{ inputs.pr-url }}" --post --gate --out reports/pr-review.md
+        else
+          run index --branch "${GITHUB_REF_NAME}"
+        fi

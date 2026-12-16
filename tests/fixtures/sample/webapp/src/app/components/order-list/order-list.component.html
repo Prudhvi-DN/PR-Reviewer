@@ -1,0 +1,8 @@
+<table>
+  <tr *ngFor="let o of orders$ | async">
+    <td>{{ o.id }}</td>
+    <td>{{ o.customerName }}</td>
+    <td [class.pending]="o.status === 'Pending'">{{ o.status }}</td>
+    <td>{{ o.total | currency }}</td>
+  </tr>
+</table>

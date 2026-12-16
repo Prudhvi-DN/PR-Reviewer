@@ -1,0 +1,141 @@
+# Reusable steps: check out the three repos, then run the reviewer, which always
+# fetches the PR's target branch (develop, release/*, …), refreshes that branch's graph, and (for PR builds) reviews the
+# PR and posts the results to it.
+#
+# Used from each repo's pipeline (see azure-pipelines.example.yml). The repo resources
+# passed in must be declared by the calling pipeline.
+parameters:
+  - name: webappRepo
+    type: string
+    default: webapp
+  - name: webapiRepo
+    type: string
+    default: webapi
+  - name: databaseRepo
+    type: string
+    default: database
+  - name: reviewerRepo
+    type: string
+    default: prreviewer
+  # Use a pre-built image (e.g. myacr.azurecr.io/pr-reviewer:1.0) instead of building on the agent.
+  - name: image
+    type: string
+    default: ''
+  # Self-hosted agent: a folder on the server that keeps the knowledge-graph cache between runs (for example
+  # /var/lib/prr-cache). Empty: use the Azure pipeline cache, which is the right choice on Microsoft-hosted agents.
+  - name: cacheDir
+    type: string
+    default: ''
+  - name: baseBranch
+    type: string
+    default: develop
+  - name: failOn
+    type: string
+    default: high   # critical | high | medium | low | none
+
+steps:
+  - checkout: ${{ parameters.reviewerRepo }}
+    path: s/prreviewer
+  - checkout: ${{ parameters.webappRepo }}
+    path: s/webapp
+    fetchDepth: 0
+    persistCredentials: true
+  - checkout: ${{ parameters.webapiRepo }}
+    path: s/webapi
+    fetchDepth: 0
+    persistCredentials: true
+  - checkout: ${{ parameters.databaseRepo }}
+    path: s/database
+    fetchDepth: 0
+    persistCredentials: true
+
+  # The graph cache makes indexing incremental: only files changed since the last run are parsed.
+  - ${{ if eq(parameters.cacheDir, '') }}:
+    - task: Cache@2
+      displayName: Restore knowledge graph cache
+      inputs:
+        key: 'prr | "$(Agent.OS)" | "$(Build.BuildId)"'
+        restoreKeys: |
+          prr | "$(Agent.OS)"
+        path: $(Pipeline.Workspace)/prr-cache
+
+  - bash: |
+      set -euo pipefail
+      if [ -n "${{ parameters.image }}" ]; then
+        docker pull "${{ parameters.image }}"
+        echo "##vso[task.setvariable variable=PRR_IMAGE]${{ parameters.image }}"
+      else
+        docker build --quiet --target runtime -t pr-reviewer:ci "$(Pipeline.Workspace)/s/prreviewer"
+        echo "##vso[task.setvariable variable=PRR_IMAGE]pr-reviewer:ci"
+      fi
+      CACHE="${{ parameters.cacheDir }}"
+      [ -n "$CACHE" ] || CACHE="$(Pipeline.Workspace)/prr-cache"
+      mkdir -p "$CACHE" "$(Build.ArtifactStagingDirectory)/pr-review"
+      echo "##vso[task.setvariable variable=PRR_CACHE_DIR]$CACHE"
+    displayName: Prepare PR reviewer image
+
+  - bash: |
+      set -euo pipefail
+      W="$(Pipeline.Workspace)"
+      # Optional settings that are empty or undefined (an undefined variable arrives as the literal "$(NAME)") are not
+      # passed to the container, so their defaults apply (an empty boolean or number would be a configuration error).
+      for v in OPENAI_API_KEY PRR_OPENAI_MODEL PRR_OPENAI_BASE_URL PRR_DEV_DB_CONNECTION PRR_GIT_FETCH_TOKEN PRR_REPO_MAP \
+               PRR_STRICT PRR_INLINE_MIN_SEVERITY PRR_SQL_LAYOUT PRR_AZURE_HOSTS PRR_RELATED_AUTO \
+               PRR_RELATED_MAX PRR_RERUN_RELATED PRR_MAX_CHANGED_FILES PRR_MAX_CHANGED_LINES PRR_TARGET_BRANCHES; do
+        val="${!v:-}"
+        if [ -z "$val" ] || [[ "$val" == '$('*')' ]]; then unset "$v"; fi
+      done
+      run() {
+        docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \
+          -v "$W/s/webapp:/repos/webapp" -v "$W/s/webapi:/repos/webapi" -v "$W/s/database:/repos/database" \
+          -v "$(PRR_CACHE_DIR):/data" -v "$(Build.ArtifactStagingDirectory)/pr-review:/work/reports" \
+          -e PRR_WEBAPP_PATH=/repos/webapp -e PRR_WEBAPI_PATH=/repos/webapi -e PRR_DATABASE_PATH=/repos/database \
+          -e PRR_GRAPH_PATH=/data/graph.db -e PRR_BASE_BRANCH="${{ parameters.baseBranch }}" \
+          -e PRR_FAIL_ON="${{ parameters.failOn }}" \
+          -e PRR_REPO_MAP -e PRR_DEV_DB_CONNECTION -e OPENAI_API_KEY -e PRR_OPENAI_MODEL -e PRR_OPENAI_BASE_URL \
+          -e SYSTEM_ACCESSTOKEN -e PRR_GIT_FETCH_TOKEN \
+          -e PRR_STRICT -e PRR_INLINE_MIN_SEVERITY -e PRR_SQL_LAYOUT -e PRR_AZURE_HOSTS \
+          -e PRR_RELATED_AUTO -e PRR_RELATED_MAX -e PRR_RERUN_RELATED -e PRR_MAX_CHANGED_FILES -e PRR_MAX_CHANGED_LINES -e PRR_TARGET_BRANCHES \
+          -e TF_BUILD -e BUILD_BUILDID -e BUILD_BUILDURI -e SYSTEM_TEAMFOUNDATIONCOLLECTIONURI -e SYSTEM_TEAMPROJECT \
+          "$PRR_IMAGE" "$@"
+      }
+      # `review` fetches the PR's target branch (develop, release/latest, release/v1.34, …) in all three repos and refreshes
+      # that branch's graph itself. A build after a merge just refreshes the graph of the branch it built.
+      if [ "$(Build.Reason)" != "PullRequest" ]; then
+        run index --branch "$(Build.SourceBranch)"
+      else
+        PR_URL="$(System.CollectionUri)$(System.TeamProject)/_git/$(Build.Repository.Name)/pullrequest/$(System.PullRequest.PullRequestId)"
+        PR_URL="${PR_URL// /%20}"
+        run review "$PR_URL" --post --gate --out reports/pr-review.md
+      fi
+    displayName: PR review (knowledge graph + LLM)
+    # TF_BUILD / BUILD_* / SYSTEM_* are predefined pipeline variables (already in the step's environment): they are
+    # passed into the container so tool errors show as pipeline warnings and the PR status links to this build.
+    # Every other variable passed with `-e` is mapped here explicitly: secret variables are never exported to a step's
+    # environment on their own. A variable that is not defined arrives as the literal text "$(NAME)", which the tool
+    # ignores (the setting's default applies).
+    env:
+      SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+      OPENAI_API_KEY: $(OPENAI_API_KEY)                  # secret
+      PRR_OPENAI_MODEL: $(PRR_OPENAI_MODEL)
+      PRR_OPENAI_BASE_URL: $(PRR_OPENAI_BASE_URL)        # optional
+      PRR_DEV_DB_CONNECTION: $(PRR_DEV_DB_CONNECTION)    # secret, optional
+      PRR_GIT_FETCH_TOKEN: $(PRR_GIT_FETCH_TOKEN)        # secret, optional
+      PRR_REPO_MAP: $(PRR_REPO_MAP)                      # optional
+      PRR_STRICT: $(PRR_STRICT)                          # optional
+      PRR_INLINE_MIN_SEVERITY: $(PRR_INLINE_MIN_SEVERITY)  # optional
+      PRR_SQL_LAYOUT: $(PRR_SQL_LAYOUT)                  # optional
+      PRR_AZURE_HOSTS: $(PRR_AZURE_HOSTS)                # optional
+      PRR_RELATED_AUTO: $(PRR_RELATED_AUTO)              # optional
+      PRR_RELATED_MAX: $(PRR_RELATED_MAX)                # optional
+      PRR_RERUN_RELATED: $(PRR_RERUN_RELATED)            # optional (default true)
+      PRR_MAX_CHANGED_FILES: $(PRR_MAX_CHANGED_FILES)    # optional (default 1500)
+      PRR_MAX_CHANGED_LINES: $(PRR_MAX_CHANGED_LINES)    # optional (default 300000)
+      PRR_TARGET_BRANCHES: $(PRR_TARGET_BRANCHES)        # optional (default develop,release/*,hotfix/*)
+
+  - task: PublishPipelineArtifact@1
+    condition: and(always(), eq(variables['Build.Reason'], 'PullRequest'))
+    displayName: Publish review report
+    inputs:
+      targetPath: $(Build.ArtifactStagingDirectory)/pr-review
+      artifact: pr-review

@@ -1,0 +1,53 @@
+# PR Reviewer on an in-house server (self-hosted Azure Pipelines agent).
+#
+# Same idea as azure-pipelines.example.yml, with three differences:
+#   1. `pool` is your own agent pool instead of a Microsoft-hosted image.
+#   2. `cacheDir` keeps the knowledge-graph cache in a folder on the server, so no review starts cold.
+#   3. The repository names below are OneView's (project "Datanitiv Products").
+#
+# Add this file to EACH of the three repos (for example as /pipelines/pr-review.yml), create a pipeline from it, then
+# add that pipeline as a Build Validation policy on develop, release/* and hotfix/*.
+# Full steps: docs/hosting-on-prem.md
+#
+# Before using it:
+#   - The tool's own repository must exist in Azure Repos. Change `name:` of the `prreviewer` resource to its path.
+#   - Create the agent pool below (or change its name) and install one agent in it.
+#   - Variable group `pr-reviewer`: OPENAI_API_KEY (secret) and PRR_OPENAI_MODEL.
+#     PRR_REPO_MAP is needed here: database=Datanitiv.OneView.Database.App
+trigger:
+  branches:
+    include: [develop, release/*, hotfix/*]
+
+pr: none  # Azure Repos PR builds come from the branch policy, not this trigger
+
+resources:
+  repositories:
+    - repository: prreviewer
+      type: git
+      name: Datanitiv Products/PR-Reviewer      # CHANGE if the tool lives under another name
+      ref: refs/heads/main
+    - repository: webapp
+      type: git
+      name: Datanitiv Products/Datanitiv.OneView.WebAPP
+      ref: refs/heads/develop
+    - repository: webapi
+      type: git
+      name: Datanitiv Products/Datanitiv.OneView.WebAPI
+      ref: refs/heads/develop
+    - repository: database
+      type: git
+      name: Datanitiv Products/Datanitiv.OneView.Database.App
+      ref: refs/heads/develop
+
+pool:
+  name: PRR-OnPrem        # your agent pool. Use ONE agent in it so reviews run one at a time.
+
+variables:
+  - group: pr-reviewer
+
+steps:
+  - template: pipelines/azure/pr-review-template.yml@prreviewer
+    parameters:
+      cacheDir: /var/lib/prr-cache   # must exist and be writable by the agent's user
+      baseBranch: develop
+      failOn: high

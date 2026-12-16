@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PR Reviewer: dependency detection</title>
+<style>
+:root{--bg:#f7f8fa;--card:#fff;--ink:#14171f;--mute:#4d5565;--line:#e1e5ec;--amber:#f5a800;--blue:#3b8cf5;--green:#1fa85a;--red:#d4350f;--code:#eef0f4;--addbg:#e2f5e8;--delbg:#fde6e0;--hero:#14171f}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1014;--card:#171a20;--ink:#eef0f4;--mute:#a9b0be;--line:#2a2e37;--code:#232730;--addbg:#173222;--delbg:#3a1d17;--hero:#07080b}}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:1080px;margin:0 auto;padding:0 24px}
+code{background:var(--code);padding:2px 7px;border-radius:6px;font:14px ui-monospace,Menlo,monospace}
+h1,h2,h3{letter-spacing:-.02em;line-height:1.12;margin:0}
+p{margin:0}
+
+/* hero */
+.hero{background:var(--hero);color:#fff;padding:84px 0 0;overflow:hidden}
+.hero h1{font-size:clamp(36px,6.4vw,68px);max-width:880px;font-weight:750}
+.hero h1 em{font-style:normal;color:var(--amber)}
+.hero p.lead{font-size:clamp(18px,2.2vw,22px);color:#c9cfdb;max-width:700px;margin-top:22px}
+.hero .shotwrap{margin-top:52px;background:var(--card);border-radius:18px 18px 0 0;border:1px solid #2b303b;border-bottom:0;overflow:hidden}
+
+/* generic sections */
+section{padding:96px 0 0}
+h2{font-size:clamp(28px,4.2vw,42px);max-width:780px}
+.sec-lead{font-size:19px;color:var(--mute);max-width:700px;margin-top:14px}
+.shot{margin-top:34px;background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:0 8px 40px rgba(0,0,0,.08)}
+.ann{position:relative;line-height:0}
+.ann img{display:block;width:100%;height:auto}
+.crop .ann{margin-top:-6.3%}
+.zoomwrap{padding-bottom:61.1%;overflow:hidden}
+.zoomwrap img{position:absolute;width:140.8%;max-width:none;left:0;top:-37.9%}
+.box{position:absolute;border:3px dashed var(--red);border-radius:8px;pointer-events:none}
+.pin{position:absolute;transform:translate(-50%,-50%);width:34px;height:34px;padding:4px;border-radius:50%;background:var(--red);color:#fff;font:700 16px/1 -apple-system,sans-serif;display:grid;place-items:center;border:2px solid #fff;box-shadow:0 2px 10px rgba(0,0,0,.4)}
+ol.key{list-style:none;padding:0;margin:22px 0 0;display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));counter-reset:k}
+ol.key li{counter-increment:k;position:relative;padding:16px 18px 16px 62px;background:var(--card);border:1px solid var(--line);border-radius:14px;font-size:16px;line-height:1.5;color:var(--mute)}
+ol.key li::before{content:counter(k);position:absolute;left:18px;top:16px;width:32px;height:32px;border-radius:50%;background:var(--red);color:#fff;font-weight:700;display:grid;place-items:center;font-size:15px}
+ol.key b{display:block;color:var(--ink);margin-bottom:2px;font-size:17px}
+
+/* blind spot */
+.codes{display:grid;gap:18px;grid-template-columns:1fr 1fr;margin-top:34px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.panel h3{font-size:15px;font-weight:650;letter-spacing:0;padding:14px 18px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px}
+.dot{width:13px;height:13px;border-radius:4px;display:inline-block;flex:none}
+.dot.api{background:var(--amber)}.dot.ui{background:var(--blue);border-radius:50%}.dot.db{background:var(--green);transform:rotate(45deg) scale(.85)}
+.panel pre{margin:0;padding:14px 0;font:14.5px/1.9 ui-monospace,Menlo,monospace;overflow-x:auto}
+.panel pre span{display:block;padding:3px 18px;white-space:pre}
+.ctx{color:var(--mute)}
+.del{background:var(--delbg)}.add{background:var(--addbg)}
+.hot{background:color-mix(in srgb,var(--red) 16%,var(--card));outline:2px solid var(--red);outline-offset:-2px}
+.panel p{padding:14px 18px;border-top:1px solid var(--line);color:var(--mute);font-size:15.5px}
+.verdict{margin-top:22px;display:flex;gap:14px;flex-wrap:wrap}
+.chip{padding:12px 20px;border-radius:99px;border:1px solid var(--line);background:var(--card);font-size:15.5px;font-weight:600}
+.chip.ok{color:var(--green)}.chip.bad{color:var(--red)}
+@media (max-width:760px){.codes{grid-template-columns:1fr}}
+
+/* three-step */
+.three{display:grid;gap:18px;grid-template-columns:repeat(3,1fr);margin-top:34px}
+.step{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:26px 24px}
+.step svg{width:100%;height:96px;display:block;margin-bottom:16px}
+.step h3{font-size:22px;margin-bottom:8px}
+.step p{color:var(--mute);font-size:16px}
+@media (max-width:860px){.three{grid-template-columns:1fr}}
+
+/* stats */
+.stats{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));margin-top:34px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px 24px}
+.stat b{display:block;font-size:52px;line-height:1;letter-spacing:-.03em}
+.stat span{display:block;color:var(--mute);font-size:16px;margin-top:8px}
+
+.legend{display:flex;flex-wrap:wrap;gap:12px 24px;margin-top:26px;font-size:15.5px;color:var(--mute)}
+.legend span{display:inline-flex;align-items:center;gap:9px}
+.box2{width:17px;height:17px;border:3px solid var(--ink);border-radius:5px;display:inline-block}
+
+/* catches */
+.cards{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));margin-top:34px}
+.cc{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px 22px}
+.cc .tag{display:inline-block;font-size:13px;font-weight:650;padding:5px 14px;border-radius:99px;background:color-mix(in srgb,var(--red) 13%,var(--card));color:var(--red);margin-bottom:12px}
+.cc .tag.w{background:color-mix(in srgb,var(--amber) 24%,var(--card));color:#6b4700}
+@media (prefers-color-scheme:dark){.cc .tag.w{color:#ffd37a}.cc .tag{color:#ff8f75}.chip.bad{color:#ff8f75}}
+.cc h3{font-size:18px;margin-bottom:6px;letter-spacing:-.01em}
+.cc p{color:var(--mute);font-size:15.5px;line-height:1.55}
+
+/* where it runs */
+.flow{display:flex;flex-wrap:wrap;align-items:stretch;gap:12px;margin-top:34px}
+.fb{flex:1 1 190px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px}
+.fb b{display:block;font-size:17px;margin-bottom:4px}
+.fb span{color:var(--mute);font-size:15.5px}
+.arr{align-self:center;color:var(--mute);font-size:26px}
+@media (max-width:760px){.arr{display:none}}
+.note{margin-top:26px;padding:18px 22px;border-radius:14px;border:1px solid var(--line);background:color-mix(in srgb,var(--amber) 12%,var(--card));max-width:780px}
+
+footer{padding:90px 0 80px;color:var(--mute);font-size:14.5px;max-width:780px}
+</style>
+</head>
+<body>
+
+<div class="hero">
+  <div class="wrap">
+    <h1>Every pull request, checked against <em>the whole system</em>.</h1>
+    <p class="lead">PR Reviewer maps the Angular app, the Web API and the database as one connected graph. When a pull request is opened, it shows what else breaks, in any repository, before anyone merges.</p>
+    <div class="shotwrap"><div class="ann">
+      <img src="3-explore-version.png" alt="Dependency graph for one changed Web API field, with the Angular property and Web API endpoints connected to it">
+    </div></div>
+  </div>
+</div>
+
+<div class="wrap">
+
+<section>
+  <h2>The problem: each repository looks fine on its own</h2>
+  <p class="sec-lead">A feature spans three repositories, but a reviewer sees one diff at a time. This real change is easy to miss.</p>
+  <div class="codes">
+    <div class="panel">
+      <h3><i class="dot api"></i>Web API · this pull request</h3>
+      <pre><span class="ctx">// FormulaViewModel.cs</span><span class="del">- public int Version { get; set; }</span><span class="add">+ public string Version { get; set; }</span></pre>
+      <p>One line. Looks like a harmless cleanup.</p>
+    </div>
+    <div class="panel">
+      <h3><i class="dot ui"></i>Angular app · untouched</h3>
+      <pre><span class="ctx">// formula.model.ts</span><span class="hot">version: number;</span><span class="ctx">isActive: boolean;</span></pre>
+      <p>Still expects a number. The mismatch only shows up at runtime.</p>
+    </div>
+  </div>
+  <div class="verdict">
+    <span class="chip ok">In the pull request: one changed line</span>
+    <span class="chip bad">Found by PR Reviewer: breaks the Angular app</span>
+  </div>
+</section>
+
+<section>
+  <h2>What it does, in three moves</h2>
+  <div class="three">
+    <div class="step">
+      <svg viewBox="0 0 240 96" role="img" aria-label="Three repositories joined into one graph">
+        <g fill="none" stroke="#8a93a4" stroke-width="2"><path d="M50 30 L120 50 L190 28"/><path d="M50 70 L120 50 L190 72"/></g>
+        <circle cx="50" cy="30" r="14" fill="#3b8cf5"/><rect x="106" y="36" width="28" height="28" rx="7" fill="#f5a800"/>
+        <path d="M190 12 L204 28 L190 44 L176 28z" fill="#1fa85a"/><circle cx="50" cy="70" r="14" fill="#3b8cf5"/>
+        <path d="M190 56 L204 72 L190 88 L176 72z" fill="#1fa85a"/>
+      </svg>
+      <h3>Maps</h3>
+      <p>Reads the latest <code>develop</code> of all three repositories and links every table, API and screen that uses another.</p>
+    </div>
+    <div class="step">
+      <svg viewBox="0 0 240 96" role="img" aria-label="A changed node with arrows to everything that depends on it">
+        <g fill="none" stroke="#8a93a4" stroke-width="2"><path d="M60 48 L130 22"/><path d="M60 48 L130 48"/><path d="M60 48 L130 74"/><path d="M148 22 L210 36"/><path d="M148 48 L210 48"/></g>
+        <rect x="30" y="32" width="32" height="32" rx="8" fill="#f5a800" stroke="#14171f" stroke-width="4"/>
+        <rect x="130" y="10" width="24" height="24" rx="6" fill="#f5a800"/><rect x="130" y="36" width="24" height="24" rx="6" fill="#f5a800"/><rect x="130" y="62" width="24" height="24" rx="6" fill="#f5a800"/>
+        <circle cx="214" cy="38" r="12" fill="#3b8cf5" stroke="#d4350f" stroke-width="3"/><circle cx="214" cy="60" r="10" fill="#3b8cf5"/>
+      </svg>
+      <h3>Follows</h3>
+      <p>Compares the branch with <code>develop</code>, then follows every connection outward from what changed, across repositories.</p>
+    </div>
+    <div class="step">
+      <svg viewBox="0 0 240 96" role="img" aria-label="A report with a flagged item">
+        <rect x="52" y="8" width="136" height="80" rx="10" fill="none" stroke="#8a93a4" stroke-width="2"/>
+        <rect x="68" y="22" width="60" height="8" rx="4" fill="#8a93a4"/><rect x="68" y="40" width="104" height="8" rx="4" fill="#d4350f"/><rect x="68" y="58" width="84" height="8" rx="4" fill="#8a93a4"/>
+        <circle cx="188" cy="76" r="14" fill="#1fa85a"/><path d="M181 76 L186 81 L195 70" stroke="#fff" stroke-width="3" fill="none"/>
+      </svg>
+      <h3>Reports</h3>
+      <p>Posts one clear comment on the pull request: what changed, who is affected, which file and line, and how to fix it.</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>Run on that change: caught in about half a minute</h2>
+  <p class="sec-lead">This is the real review screen for the change above, taken from the tool.</p>
+  <div class="stats">
+    <div class="stat"><b>35</b><span>files outside the change that depend on it</span></div>
+    <div class="stat"><b>1</b><span>blocking issue, with the exact Angular file and line</span></div>
+    <div class="stat"><b>34 s</b><span>for the full analysis of that change, 11 checks across three repositories</span></div>
+  </div>
+  <div class="shot"><div class="ann">
+    <img src="1-review.png" alt="Review screen: Changes required, high risk, one issue to resolve">
+    <div class="box" style="left:80.5%;top:10.5%;width:17.5%;height:8.8%"></div><div class="pin" style="left:80.5%;top:10.5%">1</div>
+    <div class="box" style="left:21.5%;top:36.8%;width:76.5%;height:7.5%"></div><div class="pin" style="left:21.5%;top:36.8%">2</div>
+    <div class="box" style="left:79.3%;top:46.8%;width:18.7%;height:11%"></div><div class="pin" style="left:79.3%;top:46.8%">3</div>
+  </div></div>
+  <ol class="key">
+    <li><b>A clear verdict</b>Changes required, risk 60 out of 100.</li>
+    <li><b>What blocks the merge</b>One issue to fix before this can ship.</li>
+    <li><b>The blast radius</b>35 files affected, found by following the graph.</li>
+  </ol>
+</section>
+
+<section>
+  <h2>See exactly how the change reaches other code</h2>
+  <p class="sec-lead">Every node is one piece of code. Arrows point to what is being used. Follow them backward from the changed field to see who is affected.</p>
+  <div class="legend">
+    <span><i class="dot ui"></i>Angular app</span>
+    <span><i class="dot api"></i>Web API</span>
+    <span><i class="dot db"></i>Database</span>
+    <span><i class="box2"></i>The node being examined</span>
+  </div>
+  <div class="shot"><div class="ann">
+    <img src="3-explore-version.png" alt="Graph of FormulaViewModel.Version and its dependents">
+    <div class="box" style="left:81%;top:40%;width:8.4%;height:19%"></div><div class="pin" style="left:81%;top:40%">1</div>
+    <div class="box" style="left:37.5%;top:22%;width:25%;height:60%"></div><div class="pin" style="left:37.5%;top:22%">2</div>
+    <div class="box" style="left:6.5%;top:12%;width:16%;height:18%"></div><div class="pin" style="left:6.5%;top:12%">3</div>
+  </div></div>
+  <ol class="key">
+    <li><b>The change</b>The one property that was edited.</li>
+    <li><b>Direct users in the Web API</b>Controller actions and a repository that read it.</li>
+    <li><b>An Angular consumer</b>A different repository, found automatically. This is the link that breaks.</li>
+  </ol>
+</section>
+
+<section>
+  <h2>The same view, zoomed out to the full blast radius</h2>
+  <p class="sec-lead">Inside every review, an Impact graph shows the changed code on the left and everything it reaches, step by step, to the right. A one-line change reaches 106 nodes.</p>
+  <div class="shot"><div class="ann zoomwrap">
+    <img src="2-impact-graph.png" alt="Impact graph with 106 nodes">
+    <div class="box" style="left:1%;top:43.1%;width:7%;height:10.3%"></div><div class="pin" style="left:1%;top:43.1%">1</div>
+    <div class="box" style="left:11.3%;top:26.9%;width:4.5%;height:7.4%;border-style:solid"></div><div class="pin" style="left:17.2%;top:26.9%">2</div>
+    <div class="box" style="left:80.3%;top:17.2%;width:19%;height:65.5%"></div><div class="pin" style="left:80.3%;top:17.2%">3</div>
+  </div></div>
+  <ol class="key">
+    <li><b>The change</b>Starting point on the left.</li>
+    <li><b>Part of the issue</b>Red ring: the Angular property the issue points at.</li>
+    <li><b>Far from the change</b>Code a reviewer would never think to check.</li>
+  </ol>
+</section>
+
+<section>
+  <h2>It crosses all three layers: a database column</h2>
+  <p class="sec-lead">Another real change shrinks one column from 500 to 100 characters. The only edited file is the table definition. PR Reviewer follows the column up through the Web API to the Angular app.</p>
+  <div class="stats">
+    <div class="stat"><b>88</b><span>files depend on that column</span></div>
+    <div class="stat"><b>13</b><span>in the database: procedures and other objects</span></div>
+    <div class="stat"><b>69</b><span>in the Web API</span></div>
+    <div class="stat"><b>6</b><span>in the Angular app</span></div>
+  </div>
+  <div class="shot"><div class="ann">
+    <img src="7-db-explore-c.png" alt="Chain from the database column to the Angular call">
+    <div class="box" style="left:83%;top:38%;width:15.5%;height:22%"></div><div class="pin" style="left:83%;top:38%">1</div>
+    <div class="box" style="left:62.5%;top:38%;width:15%;height:22%"></div><div class="pin" style="left:62.5%;top:38%">2</div>
+    <div class="box" style="left:21.5%;top:28%;width:37%;height:55%"></div><div class="pin" style="left:21.5%;top:28%">3</div>
+    <div class="box" style="left:2%;top:28%;width:13%;height:21%"></div><div class="pin" style="left:2%;top:28%">4</div>
+  </div></div>
+  <ol class="key" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
+    <li><b>The column</b>The database column that was narrowed (green diamond).</li>
+    <li><b>The Web API property</b>The entity property mapped to that column.</li>
+    <li><b>Controller, repository and endpoint</b>The Web API code that reads and writes it.</li>
+    <li><b>The Angular call</b>The screen that posts the value. Values over 100 characters would now be cut or rejected.</li>
+  </ol>
+</section>
+
+<section>
+  <h2>A report developers can act on</h2>
+  <p class="sec-lead">Each finding names the file and line, explains the impact and says how to fix it. The same text is posted on the pull request.</p>
+  <div class="shot crop"><div class="ann">
+    <img src="5-review-pane.png" alt="The finding with problem, affected areas and expected resolution">
+    <div class="box" style="left:4.2%;top:42.5%;width:94%;height:3%"></div><div class="pin" style="left:98%;top:42.5%">1</div>
+    <div class="box" style="left:4.2%;top:46.2%;width:60%;height:4%"></div><div class="pin" style="left:64.2%;top:46.2%">2</div>
+    <div class="box" style="left:0;top:61.2%;width:100%;height:11.4%"></div><div class="pin" style="left:97.5%;top:61.2%">3</div>
+  </div></div>
+  <ol class="key">
+    <li><b>Where it breaks</b><code>formula.model.ts:8</code> in the Angular app, a file this pull request never touched.</li>
+    <li><b>How to fix it</b>Update the Angular type, or keep the old type in the API.</li>
+    <li><b>Impact by layer</b>27 Web API files and 8 Angular files affected.</li>
+  </ol>
+</section>
+
+<section>
+  <h2>The same graph catches more than type changes</h2>
+  <div class="cards">
+    <div class="cc"><span class="tag">High</span><h3>New required API parameter</h3><p>Names the Angular calls that do not send it.</p></div>
+    <div class="cc"><span class="tag">High</span><h3>Column made smaller</h3><p>Shows the entities and procedures that read it, and the data that would be cut.</p></div>
+    <div class="cc"><span class="tag">High</span><h3>Enum value removed</h3><p>Lists the code still using it.</p></div>
+    <div class="cc"><span class="tag">High</span><h3>Risky database change</h3><p>NOT NULL without a default, or a release script that drops a column still in use.</p></div>
+        <div class="cc"><span class="tag w">Waits</span><h3>Feature split across pull requests</h3><p>The missing half shows as "awaiting companion changes", not as a defect.</p></div>
+  </div>
+</section>
+
+<section>
+  <h2>Where it runs</h2>
+  <div class="flow">
+    <div class="fb"><b>Pull request opened</b><span>Into any target branch.</span></div><div class="arr">→</div>
+    <div class="fb"><b>Azure Pipeline runs it</b><span>Compares against that branch's latest code.</span></div><div class="arr">→</div>
+    <div class="fb"><b>Comment and status</b><span>One summary plus inline comments on the changed lines.</span></div>
+  </div>
+  <div class="note"><b>The AI review is advisory.</b> It adds a plain-language summary but never blocks a merge. Only findings from the dependency graph do. The web UI shown here is for demos and exploring.</div>
+</section>
+
+<footer>
+  Screenshots come from the PR Reviewer web UI on 2 December 2026, reviewing the local branch <code>test/prr/PBI-990501-dto-type-change</code> against develop of the Web API (<code>c165addb</code>), Angular app (<code>fcce04d1</code>) and database (<code>6f95b744</code>). The two runs were offline, so develop was not fetched first, and the second change is the local branch <code>test/prr/PBI-990602-column-narrowed</code>.
+</footer>
+</div>
+</body>
+</html>

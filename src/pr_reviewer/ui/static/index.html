@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PR Reviewer</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23f4ab02'/%3E%3Cpath d='M10 9v8a4 4 0 0 0 4 4h4M22 9v4' stroke='%231b1500' stroke-width='2.4' fill='none' stroke-linecap='round'/%3E%3Ccircle cx='10' cy='9' r='2.4' fill='%231b1500'/%3E%3Ccircle cx='22' cy='9' r='2.4' fill='%231b1500'/%3E%3Ccircle cx='22' cy='21' r='2.4' fill='%231b1500'/%3E%3C/svg%3E">
+  <script>try { const t = localStorage.getItem("prr-theme"); if (t) document.documentElement.dataset.theme = t; if (localStorage.getItem("prr-rail") === "closed") document.documentElement.classList.add("rail-collapsed"); } catch {}</script>
+  <link rel="preload" href="/vendor/inter.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/app.css">
+  <link rel="stylesheet" href="/depmap.css">
+  <script src="/vendor/cytoscape.min.js" defer></script>
+  <script src="/app.js" defer></script>
+  <script src="/depmap.js" defer></script>
+</head>
+<body>
+<div class="shell">
+
+  <!-- ── navigation rail ── -->
+  <aside class="rail" id="rail">
+    <div class="rail-brand">
+      <span class="logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="6" cy="5.5" r="2" fill="currentColor"/><circle cx="18" cy="5.5" r="2" fill="currentColor"/><circle cx="18" cy="18.5" r="2" fill="currentColor"/><path d="M6 8v5a4 4 0 0 0 4 4h6M18 8v8"/></svg>
+      </span>
+      <span class="rail-title">PR Reviewer<small>Knowledge-graph code review</small></span>
+      <button type="button" class="icon-btn rail-close" id="rail-close" aria-label="Close sidebar" aria-controls="rail"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M9.5 4.5v15M14.5 10l-2 2 2 2"/></svg></button>
+    </div>
+
+    <nav class="rail-nav" aria-label="Primary">
+      <span class="nav-group">Pull requests</span>
+      <button class="nav-item active" data-view="new-view">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+        New review
+      </button>
+      <span class="nav-group">Dependencies</span>
+      <button class="nav-item" data-view="map-view">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="5" height="5" rx="1.2"/><rect x="3" y="15" width="5" height="5" rx="1.2"/><rect x="16" y="9.5" width="5" height="5" rx="1.2"/><path d="M8 6.5h3a3 3 0 0 1 3 3v.5M8 17.5h3a3 3 0 0 0 3-3V14"/></svg>
+        Dependency map
+      </button>
+      <button class="nav-item" data-view="explore-view">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.4"/><circle cx="18" cy="8" r="2.4"/><circle cx="12" cy="18" r="2.4"/><path d="M8 7l8 1M7 8l4 8M17 10l-4 6"/></svg>
+        Code graph
+      </button>
+    </nav>
+
+    <div class="rail-section">
+      <div class="rail-label">Recent reviews <span id="history-count" class="rail-count"></span></div>
+      <ul id="history" class="history"></ul>
+    </div>
+
+    <div class="rail-foot">
+      <div class="rail-label">Baselines</div>
+      <div id="baseline" class="baseline"></div>
+    </div>
+  </aside>
+
+  <!-- ── content ── -->
+  <div class="content">
+    <header class="topbar">
+      <button class="icon-btn menu-btn" id="menu-btn" aria-label="Open sidebar" aria-controls="rail">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+      <nav class="crumbs" id="crumbs" aria-label="Breadcrumb"><span>Reviews</span></nav>
+      <div class="topbar-right">
+        <div id="config" class="config"></div>
+        <button class="icon-btn" id="theme-btn" aria-label="Toggle light and dark theme" title="Toggle theme">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <main id="main">
+
+      <!-- New review -->
+      <section id="new-view" class="view narrow">
+        <div class="hero">
+          <h1>Review a pull request</h1>
+          <p class="page-sub">Check a change against the latest develop across the Angular app, Web API and database.</p>
+        </div>
+
+        <form id="review-form" autocomplete="off" class="composer">
+          <div class="seg" role="tablist" aria-label="Review source">
+            <button type="button" class="seg-btn active" data-mode="pr" role="tab" aria-selected="true">Pull request</button>
+            <button type="button" class="seg-btn" data-mode="local" role="tab" aria-selected="false">Local branch <span class="tag">demo</span></button>
+          </div>
+
+          <div class="mode mode-pr">
+            <label class="field input-wrap">
+              <span class="sr-only">Pull request URL</span>
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/></svg>
+              <input class="input-lg" name="pr_url" type="url" inputmode="url" spellcheck="false" autofocus placeholder="https://dev.azure.com/org/project/_git/repo/pullrequest/123">
+            </label>
+            <p class="hint">Requires <code>AZURE_DEVOPS_TOKEN</code> in <code>.env</code>.</p>
+          </div>
+
+          <div class="mode mode-local hidden">
+            <div class="callout">For demos. Real reviews run on pull requests.</div>
+            <div class="field-row">
+              <label class="field">
+                <span class="field-label">Repository</span>
+                <select name="repo" id="repo-select">
+                  <option value="webapi">Web API (.NET)</option>
+                  <option value="webapp">Angular app</option>
+                  <option value="database">Database (SQL)</option>
+                </select>
+              </label>
+              <label class="field grow">
+                <span class="field-label">Branch</span>
+                <input name="head" id="branch-input" list="branch-list" placeholder="feature/... or bugfix/...">
+                <datalist id="branch-list"></datalist>
+              </label>
+            </div>
+          </div>
+
+          <details class="related-box">
+            <summary>Related pull requests <span class="muted">(optional)</span></summary>
+            <label class="field">
+              <span class="field-label">One pull request URL per line</span>
+              <textarea name="related" rows="3" placeholder="https://dev.azure.com/org/project/_git/Datanitiv.OneView.Database/pullrequest/456"></textarea>
+            </label>
+            <p class="hint">Use this when part of the feature is in another PR. Those changes are treated as already merged.</p>
+          </details>
+
+          <div class="group-label" id="options-label">Options</div>
+          <div class="options" role="group" aria-labelledby="options-label">
+            <label class="switch"><span class="switch-text"><b>Find related PRs</b><small>Look for companion PRs in the other repositories.</small></span><input type="checkbox" name="auto_related" role="switch" checked><span class="track" aria-hidden="true"></span></label>
+            <label class="switch"><span class="switch-text"><b>Offline</b><small>Skip fetching develop and use the local baseline.</small></span><input type="checkbox" name="offline" role="switch"><span class="track" aria-hidden="true"></span></label>
+          </div>
+
+          <div class="composer-foot">
+            <span class="foot-note">Takes about a minute. You can follow every step live.</span>
+            <button type="submit" class="btn primary btn-lg" id="run-btn">Run review <kbd id="run-kbd" aria-hidden="true">⌘↵</kbd></button>
+          </div>
+          <p id="form-error" class="form-error hidden" role="alert"></p>
+        </form>
+
+        <section id="recent" class="recent hidden" aria-labelledby="recent-title">
+          <h2 id="recent-title">Recent reviews</h2>
+          <ul id="recent-chart" class="recent-chart"></ul>
+        </section>
+
+        <button type="button" class="promo" id="promo-map" data-view-link="map-view">
+          <span class="promo-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="5" height="5" rx="1.2"/><rect x="3" y="15" width="5" height="5" rx="1.2"/><rect x="16" y="9.5" width="5" height="5" rx="1.2"/><path d="M8 6.5h3a3 3 0 0 1 3 3v.5M8 17.5h3a3 3 0 0 0 3-3V14"/></svg></span>
+          <span class="promo-text"><b>Planning a change?</b><small>See which features depend on it before you write the PBI or the code, so nothing else breaks.</small></span>
+          <span class="promo-go" aria-hidden="true">Open the dependency map ›</span>
+        </button>
+
+      </section>
+
+      <!-- Review -->
+      <section id="review-view" class="view hidden">
+        <div class="page-head">
+          <div class="page-head-main">
+            <h1 id="r-title"></h1>
+            <div id="r-sub" class="meta-row"></div>
+          </div>
+          <div id="r-verdict" class="head-verdict"></div>
+        </div>
+
+        <details class="panel pipeline-panel" id="pipeline-panel" open>
+          <summary class="panel-head">
+            <h2>Analysis pipeline</h2>
+            <div id="seg-bar" class="seg-bar" aria-hidden="true"></div>
+            <span id="pipeline-summary" class="muted small"></span>
+            <span class="chev" aria-hidden="true">›</span>
+          </summary>
+          <div class="pipeline-wrap"><div id="time-strip" class="time-strip hidden"></div><ol id="pipeline" class="pipeline"></ol></div>
+        </details>
+
+        <div id="r-error" class="alert hidden" role="alert"></div>
+
+        <nav class="tabs" id="tabs" role="tablist">
+          <button data-tab="review" class="active" role="tab">Review</button>
+          <button data-tab="graph" role="tab">Impact graph <span id="t-graph" class="count"></span></button>
+          <button data-tab="log" role="tab">Activity log</button>
+        </nav>
+        <div class="tab-body">
+          <div data-pane="review" class="pane"></div>
+          <div data-pane="graph" class="pane hidden">
+            <p id="graph-note" class="muted small graph-note"></p>
+            <div class="graph-toolbar">
+              <span class="legend">
+                <span><i class="lg webapp"></i>Angular app</span><span><i class="lg webapi"></i>Web API</span><span><i class="lg database"></i>Database</span><span><i class="lg changed"></i>Changed in this branch</span><span><i class="lg flagged"></i>Part of an issue</span>
+              </span>
+              <span class="graph-controls">
+                <button class="btn ghost sm" id="fit-btn">Fit to view</button>
+              </span>
+            </div>
+            <div class="graph-split">
+              <div id="cy"></div>
+              <aside id="node-info" class="node-info"><p class="muted">Select a node for details.</p></aside>
+            </div>
+          </div>
+          <div data-pane="log" class="pane hidden"><pre id="log-out" class="log"></pre></div>
+        </div>
+      </section>
+
+      <!-- Dependency map: Product team (features) and Developers (code units in layers) -->
+      <section id="map-view" class="view dm-view hidden" aria-labelledby="map-title">
+        <header class="dm-head">
+          <div class="dm-head-text">
+            <p class="dm-eyebrow">Dependencies</p>
+            <h1 id="map-title">Dependency map</h1>
+            <p class="page-sub" id="map-sub"></p>
+          </div>
+          <div class="seg dm-audience" role="tablist" aria-label="Audience">
+            <button type="button" class="seg-btn active" role="tab" aria-selected="true" data-mapmode="product">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3 2.8-4.8 5.5-4.8s4.9 1.8 5.5 4.8"/><circle cx="17" cy="9" r="2.4"/><path d="M15.6 14.4c2.3.1 4.2 1.6 4.9 4.6"/></svg>
+              Product team</button>
+            <button type="button" class="seg-btn" role="tab" aria-selected="false" data-mapmode="developer">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 7L3.5 12l5 5M15.5 7l5 5-5 5"/></svg>
+              Developers</button>
+          </div>
+        </header>
+
+        <form id="map-form" class="dm-search" autocomplete="off" role="search">
+          <input type="hidden" id="map-mode" value="product" autocomplete="off">
+          <div class="dm-search-row">
+            <div class="dm-combo" id="map-combo">
+              <label for="map-q" class="sr-only" id="map-q-label">Feature you are working on</label>
+              <svg class="dm-combo-ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>
+              <input id="map-q" type="text" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="map-options" placeholder="Search a feature, for example planning workspace">
+              <kbd class="dm-kbd" aria-hidden="true">/</kbd>
+              <ul class="dm-options hidden" id="map-options" role="listbox" aria-labelledby="map-q-label"></ul>
+            </div>
+            <button class="btn primary btn-lg" type="submit" id="map-go">Check impact</button>
+          </div>
+          <div class="dm-desc product-only">
+            <label for="map-desc" class="dm-desc-label">What do you want to change? <span class="muted">Optional · AI reads feature names only, never code</span></label>
+            <textarea id="map-desc" rows="2" maxlength="2000" placeholder="In your own words, for example: add a new capacity field to the planning workspace and sync it from the AI demand forecast."></textarea>
+          </div>
+          <div class="dm-chips" id="map-suggest" aria-label="Suggested searches"></div>
+        </form>
+
+        <div id="map-found" class="dm-found hidden"></div>
+        <div id="map-out" class="dm-out" aria-live="polite"></div>
+      </section>
+
+      <!-- Explore -->
+      <section id="explore-view" class="view hidden">
+        <div class="page-head">
+          <div>
+            <h1>Code graph</h1>
+            <p class="page-sub">Developers: search a table, column, API or service to see exactly what is connected to it, down to the method.</p>
+          </div>
+        </div>
+        <section class="panel">
+          <form id="explore-form" class="explore-form panel-body">
+            <label class="field grow"><span class="field-label">Search</span>
+              <span class="input-wrap"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>
+              <input id="explore-q" type="search" spellcheck="false" placeholder="app.cpplan, OrderDto, GET /api/orders/{}, dbo.usp_GetOrders"></span></label>
+            <label class="field"><span class="field-label">Show</span>
+              <select id="explore-dir"><option value="both" selected>Everything connected</option><option value="up">What depends on it</option><option value="down">What it depends on</option></select></label>
+            <label class="field"><span class="field-label">How far</span>
+              <select id="explore-depth"><option value="1">Direct links</option><option value="2">2 steps</option><option value="3">3 steps</option><option value="6" selected>Full chain</option></select></label>
+            <button class="btn primary" type="submit">Search</button>
+          </form>
+        </section>
+        <section id="explore-graph" class="hidden">
+          <div class="graph-toolbar">
+            <span class="legend">
+              <span><i class="lg webapp"></i>Angular app</span><span><i class="lg webapi"></i>Web API</span><span><i class="lg database"></i>Database</span><span><i class="lg changed"></i>What you searched</span><span class="muted">Arrows point to what is being used</span>
+            </span>
+            <span class="graph-controls">
+              <button class="btn ghost sm" id="xchecklist-btn" type="button" title="Turn this into a merge checklist in the Dependency map">Open as checklist</button>
+              <button class="btn ghost sm" id="xfit-btn" type="button">Fit to view</button>
+            </span>
+          </div>
+          <p id="explore-note" class="muted small"></p>
+          <div class="graph-split">
+            <div id="xcy"></div>
+            <aside id="xnode-info" class="node-info"><p class="muted">Select a node for details.</p></aside>
+          </div>
+        </section>
+        <div id="explore-out"></div>
+      </section>
+
+    </main>
+  </div>
+</div>
+
+<div id="scrim" class="scrim hidden"></div>
+<div id="toasts" class="toasts" aria-live="polite"></div>
+<dialog id="comment-view" class="dialog comment-dialog" aria-labelledby="cv-title">
+  <header class="cv-head">
+    <div>
+      <h2 id="cv-title">PR comment preview</h2>
+      <p class="cv-sub">Exactly what <b>Post to pull request</b> (or the pipeline) puts on the PR.</p>
+    </div>
+    <button type="button" class="btn ghost sm" id="cv-close" aria-label="Close preview">Close</button>
+  </header>
+  <div class="cv-bar">
+    <div class="seg" role="tablist" aria-label="Comment">
+      <button type="button" class="seg-btn active" role="tab" aria-selected="true" data-cv="summary">Summary comment</button>
+      <button type="button" class="seg-btn" role="tab" aria-selected="false" data-cv="inline">Inline comments <span class="tag" id="cv-inline-n">0</span></button>
+    </div>
+    <div class="cv-tools">
+      <div class="seg" role="tablist" aria-label="Format">
+        <button type="button" class="seg-btn active" role="tab" aria-selected="true" data-fmt="rendered">Rendered</button>
+        <button type="button" class="seg-btn" role="tab" aria-selected="false" data-fmt="source">Markdown</button>
+      </div>
+      <button type="button" class="btn ghost sm" id="cv-copy">Copy markdown</button>
+    </div>
+  </div>
+  <div class="cv-body" id="cv-body" tabindex="0"></div>
+</dialog>
+
+<dialog id="confirm" class="dialog">
+  <form method="dialog">
+    <h2 id="confirm-title">Confirm</h2>
+    <p id="confirm-text"></p>
+    <div class="dialog-actions">
+      <button class="btn ghost" value="cancel">Cancel</button>
+      <button class="btn primary" value="ok" id="confirm-ok">Confirm</button>
+    </div>
+  </form>
+</dialog>
+</body>
+</html>

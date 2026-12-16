@@ -1,0 +1,16 @@
+.env
+.prr/
+reports/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+build/
+dist/
+.venv/
+.DS_Store
+.design-backup/
+.impeccable/
+.claude/
+.mypy_cache/
+.ruff_cache/
